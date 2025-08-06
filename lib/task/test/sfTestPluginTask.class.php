@@ -8,6 +8,8 @@
  * file that was distributed with this source code.
  */
 
+use RockSymphony\Util\Finder;
+
 /**
  * Launches a plugin test suite.
  *
@@ -67,8 +69,9 @@ EOF;
     $h = new lime_harness(new lime_output_color());
     $h->base_dir = sfConfig::get('sf_plugins_dir').'/'.$arguments['plugin'].'/test/'.$options['only'];
 
-    $finder = sfFinder::type('file')->follow_link()->name('*Test.php');
-    $h->register($finder->in($h->base_dir));
+    $h->register(
+      Finder::files()->followLinks()->name('*Test.php')->in($h->base_dir),
+    );
 
     $h->run();
   }

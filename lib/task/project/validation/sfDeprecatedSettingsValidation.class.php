@@ -8,6 +8,8 @@
  * file that was distributed with this source code.
  */
 
+use RockSymphony\Util\Finder;
+
 /**
  * Finds deprecated settings usage.
  *
@@ -48,7 +50,7 @@ class sfDeprecatedSettingsValidation extends sfValidation
     );
 
     $found = array();
-    $files = sfFinder::type('file')->name('*.php')->prune('vendor')->in(array(
+    $files = Finder::files()->name('*.php')->prune('vendor')->in(array(
       sfConfig::get('sf_apps_dir'),
       sfConfig::get('sf_lib_dir'),
       sfConfig::get('sf_test_dir'),

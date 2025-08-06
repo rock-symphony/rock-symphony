@@ -8,6 +8,8 @@
  * file that was distributed with this source code.
  */
 
+use RockSymphony\Util\Finder;
+
 /**
  * Outputs test code coverage.
  *
@@ -95,7 +97,7 @@ EOF;
   {
     if (is_dir($directory))
     {
-      return sfFinder::type('file')->name('*.php')->in($directory);
+      return Finder::files()->name('*.php')->in($directory);
     }
     else if (file_exists($directory))
     {
