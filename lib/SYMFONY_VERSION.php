@@ -2,4 +2,4 @@
 /**
 * The current symfony version.
 */
-define('SYMFONY_VERSION', '14.0.0');
+define('SYMFONY_VERSION', '14.1.0');
