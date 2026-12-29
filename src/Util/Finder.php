@@ -86,13 +86,15 @@ final class Finder
         return $this;
     }
 
-    public function prune(string $name): self
+    public function prune(string ...$names): self
     {
-        $this->finder->filter(function (SplFileInfo $file) use ($name) {
-            return $file->getPathname() !== $name
-                && ! str_contains($file->getPathname(), DIRECTORY_SEPARATOR . $name . DIRECTORY_SEPARATOR)
-                && ! str_starts_with($file->getPathname(), $name . DIRECTORY_SEPARATOR);
-        });
+        foreach ($names as $name) {
+            $this->finder->filter(function (SplFileInfo $file) use ($name) {
+                return $file->getPathname() !== $name
+                    && ! str_contains($file->getPathname(), DIRECTORY_SEPARATOR . $name . DIRECTORY_SEPARATOR)
+                    && ! str_starts_with($file->getPathname(), $name . DIRECTORY_SEPARATOR);
+            });
+        }
 
         return $this;
     }
@@ -147,7 +149,8 @@ final class Finder
     {
         $files = [];
 
-        $this->finder->ignoreUnreadableDirs(true);
+        $finder = clone $this->finder;
+        $finder->ignoreUnreadableDirs(true);
 
         $directories = is_array($directory) ? $directory : [$directory];
 
@@ -157,7 +160,7 @@ final class Finder
             return [];
         }
 
-        foreach ($this->finder->in($directories) as $file) {
+        foreach ($finder->in($directories) as $file) {
             $files[] = $this->relative ? $file->getRelativePathname() : $file->getPathname();
         }
 

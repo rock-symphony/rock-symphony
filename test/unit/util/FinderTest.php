@@ -23,7 +23,7 @@ class my_lime_test extends lime_test
   }
 }
 
-$t = new my_lime_test(39);
+$t = new my_lime_test(41);
 
 $fixtureDir = __DIR__ . '/fixtures/finder';
 
@@ -238,3 +238,9 @@ chmod($fixtureDir . '_permissions/secret', 0000);
 $finder = Finder::files()->relative();
 $t->arrays_are_equal($finder->in($fixtureDir . '_permissions'), [], '->in() ignores directories it cannot read');
 chmod($fixtureDir . '_permissions/secret', 0755);
+
+// ->in() reuse across multiple calls
+$t->diag('->in() reuse');
+$finder = Finder::files()->relative();
+$t->arrays_are_equal($finder->in($fixtureDir . '/dir1/dir2/dir3'), ['file31'], '->in() returns files from first directory');
+$t->arrays_are_equal($finder->in($fixtureDir . '/dir1/dir2/dir4'), ['file41'], '->in() does not leak directories from previous ->in() calls');

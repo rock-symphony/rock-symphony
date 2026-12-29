@@ -20,7 +20,7 @@ if (isset($argv[1]))
 }
 
 require_once(__DIR__.'/../../lib/vendor/lime/lime.php');
-require_once(__DIR__.'/../../lib/util/sfFinder.class.php');
+require_once(__DIR__.'/../../vendor/autoload.php');
 
 $h = new lime_harness();
 $h->base_dir = realpath(__DIR__.'/..');
