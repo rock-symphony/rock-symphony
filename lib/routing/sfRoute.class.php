@@ -352,6 +352,21 @@ class sfRoute
   }
 
   /**
+   * Returns the compiled static prefix.
+   *
+   * @return string The compiled static prefix
+   */
+  public function getStaticPrefix(): string
+  {
+    if (!$this->compiled)
+    {
+      $this->compile();
+    }
+
+    return (string) $this->staticPrefix;
+  }
+
+  /**
    * Returns the compiled regex.
    *
    * @return string The compiled regex

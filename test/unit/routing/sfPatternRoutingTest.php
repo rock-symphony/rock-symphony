@@ -10,7 +10,7 @@
 
 require_once(__DIR__.'/../../bootstrap/unit.php');
 
-$t = new lime_test(149);
+$t = new lime_test(165);
 
 class sfPatternRoutingTest extends sfPatternRouting
 {
@@ -39,6 +39,21 @@ class sfPatternRoutingTest extends sfPatternRouting
   public function isRouteLoaded($name)
   {
     return isset($this->routes[$name]) && is_object($this->routes[$name]);
+  }
+
+  public function loadSerializedRoutes(array $routes)
+  {
+    foreach ($routes as $name => $route)
+    {
+      $this->configureRoute($route);
+      $this->routes[$name] = serialize($route);
+      $this->routePatterns[$name] = array($route->getStaticPrefix(), $route->getRegex());
+    }
+  }
+
+  public function getRoutePatterns()
+  {
+    return $this->routePatterns;
   }
 
   protected function getConfigFileName()
@@ -646,3 +661,59 @@ $t->ok(is_string($routes['test1']), '->loadConfiguration() Route objects are not
 $route = $r->getRoute('test1');
 $t->ok(is_object($route), '->loadConfiguration() Route objects are unserialized on demand');
 $t->is_deeply($r->parse('/'), array('module' => 'default', 'action' => 'index'), '->parse() Default parameters are applied to serialized routes');
+
+$t->diag('routePatterns pre-filtering avoids unserializing non-matching routes');
+
+$r = new sfPatternRoutingTest(new sfEventDispatcher(), null, array('generate_shortest_url' => true, 'extra_parameters_as_query_string' => true, 'context' => array('method' => 'GET')));
+$r->loadSerializedRoutes(array(
+  'articles'    => new sfRoute('/articles/:id', array('module' => 'articles', 'action' => 'show'), array('id' => '\d+')),
+  'items_post'  => new sfRequestRoute('/items/:id', array('module' => 'items', 'action' => 'update'), array('id' => '\d+', 'sf_method' => array('post'))),
+  'items_get'   => new sfRequestRoute('/items/:id', array('module' => 'items', 'action' => 'show'), array('id' => '\d+', 'sf_method' => array('get'))),
+  'users_show'  => new sfRoute('/users/:id', array('module' => 'users', 'action' => 'show'), array('id' => '\d+')),
+  'slug_route'  => new sfRoute('/:slug/about', array('module' => 'pages', 'action' => 'about')),
+));
+
+$t->is($r->parse('/does-not-exist'), false, '->parse() returns false for non-matching URL');
+$t->ok(!$r->isRouteLoaded('articles'), '->parse() does not unserialize static-prefix non-matching route on 404');
+$t->ok(!$r->isRouteLoaded('items_post'), '->parse() does not unserialize sfRequestRoute on 404');
+$t->ok(!$r->isRouteLoaded('users_show'), '->parse() does not unserialize later route on 404');
+$t->ok(!$r->isRouteLoaded('slug_route'), '->parse() does not unserialize leading-variable route when regex does not match');
+
+$t->is_deeply($r->parse('/users/42'), array('module' => 'users', 'action' => 'show', 'id' => '42'), '->parse() matches target serialized route');
+$t->ok(!$r->isRouteLoaded('articles'), '->parse() skips unserializing earlier non-matching routes');
+$t->ok(!$r->isRouteLoaded('items_post'), '->parse() skips unserializing earlier sfRequestRoute with non-matching prefix');
+$t->ok($r->isRouteLoaded('users_show'), '->parse() unserializes only the matching route');
+
+// Method fallthrough when two routes share the same URL pattern
+$t->is_deeply($r->parse('/items/9'), array('module' => 'items', 'action' => 'show', 'id' => '9'), '->parse() falls through when a pre-filtered route rejects via matchesUrl()');
+$t->ok($r->isRouteLoaded('items_post'), '->parse() unserialized POST route whose URL matched');
+$t->ok($r->isRouteLoaded('items_get'), '->parse() continued to GET route after POST route returned false');
+$t->ok(!$r->isRouteLoaded('articles'), '->parse() still left unrelated routes serialized');
+
+// connect() overwriting a route clears stale routePatterns
+$r->connect('articles', new sfRoute('/news/:id', array('module' => 'news', 'action' => 'show')));
+$t->is_deeply($r->parse('/news/7'), array('module' => 'news', 'action' => 'show', 'id' => '7'), '->connect() clears stale routePatterns when overriding a route name');
+
+// clearRoutes() clears routePatterns
+$r->clearRoutes();
+$t->is($r->getRoutePatterns(), array(), '->clearRoutes() clears routePatterns');
+
+// sfRoutingConfigHandler emits routePatterns alongside routes
+$handler = new class extends sfRoutingConfigHandler {
+  protected function getOptions(): array
+  {
+    return array(
+      'variable_prefixes' => array(':'),
+      'segment_separators' => array('/', '.'),
+      'variable_regex' => '[\w\d_]+',
+      'suffix' => '',
+      'generate_shortest_url' => true,
+      'extra_parameters_as_query_string' => true,
+    );
+  }
+};
+$tmpRoutingYml = sys_get_temp_dir().'/sf_routing_prefilter_test_'.uniqid().'.yml';
+file_put_contents($tmpRoutingYml, "articles:\n  url: /articles/:id\n  param: { module: articles, action: show }\n  requirements: { id: \\d+ }\n");
+$compiledCode = $handler->execute(array($tmpRoutingYml));
+@unlink($tmpRoutingYml);
+$t->ok(false !== strpos($compiledCode, '$this->routePatterns[\'articles\'] = array(\'/articles\''), 'sfRoutingConfigHandler::execute() emits routePatterns with static prefix and regex');

@@ -10,7 +10,7 @@
 
 require_once(__DIR__.'/../../bootstrap/unit.php');
 
-$t = new lime_test(65);
+$t = new lime_test(70);
 
 // ->matchesUrl()
 $t->diag('->matchesUrl()');
@@ -271,3 +271,18 @@ $options = $route->getOptions();
 $t->is($options['options'], 'bar', '->getOptions() compiles the route and returns the compiled options');
 $t->is(count($options) > 1, true, '->getOptions() compiles the route and returns many compiled options');
 $t->is($route->isCompiled(), true, '->getOptions() compiles the route and returns compiled options');
+
+// ->getStaticPrefix()
+$t->diag('->getStaticPrefix()');
+$route = new CompileCheckRoute('/articles/:id');
+$t->is($route->getStaticPrefix(), '/articles', '->getStaticPrefix() compiles the route and returns the static prefix');
+$t->is($route->isCompiled(), true, '->getStaticPrefix() compiles the route');
+
+$route = new sfRoute('/static/path');
+$t->is($route->getStaticPrefix(), '/static/path', '->getStaticPrefix() returns full path for static routes');
+
+$route = new sfRoute('/:slug');
+$t->is($route->getStaticPrefix(), '', '->getStaticPrefix() returns empty string when pattern starts with a variable');
+
+$route = new sfRoute('/');
+$t->is($route->getStaticPrefix(), '', '->getStaticPrefix() returns empty string for root route');

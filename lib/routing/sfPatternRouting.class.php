@@ -25,6 +25,8 @@ class sfPatternRouting extends sfRouting
   protected $currentInternalUri = [];
   /** @var sfRoute[] */
   protected $routes = [];
+  /** @var array<string, array{0: string, 1: string}> */
+  protected $routePatterns = [];
   protected $cacheData = [];
   protected $cacheChanged = false;
 
@@ -209,6 +211,7 @@ class sfPatternRouting extends sfRouting
     }
 
     $this->routes = array();
+    $this->routePatterns = array();
   }
 
   /**
@@ -313,6 +316,7 @@ class sfPatternRouting extends sfRouting
     foreach (self::flattenRoutes($routes) as $name => $route)
     {
       $this->routes[$name] = $route;
+      unset($this->routePatterns[$name]);
       $this->configureRoute($route);
 
       if ($this->options['logging'])
@@ -516,6 +520,19 @@ class sfPatternRouting extends sfRouting
   {
     foreach ($this->routes as $name => $route)
     {
+      if (is_string($route) && isset($this->routePatterns[$name]))
+      {
+        list($staticPrefix, $regex) = $this->routePatterns[$name];
+        if ('' !== $staticPrefix && 0 !== strpos($url, $staticPrefix))
+        {
+          continue;
+        }
+        if ('' !== $regex && !preg_match($regex, $url))
+        {
+          continue;
+        }
+      }
+
       $route = $this->getRoute($name);
 
       if (false === $parameters = $route->matchesUrl($url, $this->options['context']))
