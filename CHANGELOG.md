@@ -1,6 +1,13 @@
 CHANGELOG
 =========
 
+29/12/2026: Version 15.0
+------------------------
+
+* Dropped the legacy `sfFinder` utility (`sfFinder`, `sfGlobToRegex`, `sfNumberCompare`) in favor of `symfony/finder` behind `RockSymphony\Util\Finder`
+  ([#78](https://github.com/rock-symphony/rock-symphony/pull/78))
+* Added support for Symfony YAML 8 and Symfony Finder 6, 7, and 8
+
 29/12/2026: Version 14.1
 ------------------------
 

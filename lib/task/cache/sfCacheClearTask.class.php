@@ -8,6 +8,8 @@
  * file that was distributed with this source code.
  */
 
+use RockSymphony\Util\Finder;
+
 /**
  * Clears the symfony cache.
  *
@@ -78,7 +80,7 @@ EOF;
     }
 
     // finder to find directories (1 level) in a directory
-    $dirFinder = sfFinder::type('dir')->discard('.*')->maxdepth(0)->relative();
+    $dirFinder = Finder::dirs()->ignoreDotFiles()->maxDepth(0)->relative();
 
     // iterate through applications
     $apps = null === $options['app'] ? $dirFinder->in(sfConfig::get('sf_apps_dir')) : array($options['app']);
@@ -125,7 +127,7 @@ EOF;
     // clear global cache
     if (null === $options['app'] && 'all' == $options['type'])
     {
-      $this->getFilesystem()->remove(sfFinder::type('file')->discard('.*')->in(sfConfig::get('sf_cache_dir')));
+      $this->getFilesystem()->remove(Finder::files()->ignoreDotFiles()->in(sfConfig::get('sf_cache_dir')));
     }
   }
 
@@ -149,7 +151,7 @@ EOF;
     if (is_dir($subDir))
     {
       // remove cache files
-      $this->getFilesystem()->remove(sfFinder::type('file')->discard('.*')->in($subDir));
+      $this->getFilesystem()->remove(Finder::files()->ignoreDotFiles()->in($subDir));
     }
   }
 
@@ -180,7 +182,7 @@ EOF;
     if (is_dir($subDir))
     {
       // remove cache files
-      $this->getFilesystem()->remove(sfFinder::type('file')->discard('.*')->in($subDir));
+      $this->getFilesystem()->remove(Finder::files()->ignoreDotFiles()->in($subDir));
     }
   }
 

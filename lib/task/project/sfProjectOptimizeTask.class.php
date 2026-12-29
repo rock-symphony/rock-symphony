@@ -8,6 +8,8 @@
  * file that was distributed with this source code.
  */
 
+use RockSymphony\Util\Finder;
+
 /**
  * Optimizes a project for better performance.
  *
@@ -134,7 +136,7 @@ EOF;
   {
     $data = array();
 
-    $finder = sfFinder::type('file')->name('*Helper.php');
+    $finder = Finder::files()->name('*Helper.php');
 
     // module helpers
     foreach ($modules as $module)
@@ -175,7 +177,7 @@ EOF;
 
     foreach ($modules as $module)
     {
-      $files[$module] = sfFinder::type('file')->follow_link()->relative()->in($this->configuration->getTemplateDirs($module));
+      $files[$module] = Finder::files()->followLinks()->relative()->in($this->configuration->getTemplateDirs($module));
     }
 
     return $files;
@@ -189,7 +191,7 @@ EOF;
     // plugins
     $pluginSubPaths = $this->configuration->getPluginSubPaths(DIRECTORY_SEPARATOR.'modules');
     $modules = array();
-    foreach (sfFinder::type('dir')->maxdepth(0)->follow_link()->relative()->in($pluginSubPaths) as $module)
+    foreach (Finder::dirs()->maxDepth(0)->followLinks()->relative()->in($pluginSubPaths) as $module)
     {
         if (in_array($module, sfConfig::get('sf_enabled_modules')))
         {
@@ -200,6 +202,6 @@ EOF;
     // core modules
     $dirs[] = sfConfig::get('sf_symfony_lib_dir').'/controller';
 
-    return array_unique(array_merge(sfFinder::type('dir')->maxdepth(0)->follow_link()->relative()->in($dirs), $modules));
+    return array_unique(array_merge(Finder::dirs()->maxDepth(0)->followLinks()->relative()->in($dirs), $modules));
   }
 }

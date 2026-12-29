@@ -8,6 +8,8 @@
  * file that was distributed with this source code.
  */
 
+use RockSymphony\Util\Finder;
+
 /**
  * sfFilesystem provides basic utility to manipulate the file system.
  *
@@ -211,8 +213,7 @@ class sfFilesystem
   {
     if ('\\' == DIRECTORY_SEPARATOR && $copyOnWindows)
     {
-      $finder = sfFinder::type('any');
-      $this->mirror($originDir, $targetDir, $finder);
+      $this->mirror($originDir, $targetDir, Finder::any());
       return;
     }
 
@@ -258,12 +259,12 @@ class sfFilesystem
    *
    * @param string   $originDir  The origin directory
    * @param string   $targetDir  The target directory
-   * @param sfFinder $finder     An sfFinder instance
+   * @param Finder   $finder     A Finder instance
    * @param array    $options    An array of options (see copy())
    *
    * @throws sfException
    */
-  public function mirror($originDir, $targetDir, $finder, $options = array())
+  public function mirror($originDir, $targetDir, Finder $finder, $options = array())
   {
     foreach ($finder->relative()->in($originDir) as $file)
     {

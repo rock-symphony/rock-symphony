@@ -17,9 +17,12 @@
  * @author     Fabien Potencier <fabien.potencier@symfony-project.com>
  * @version    SVN: $Id$
  */
+
+use RockSymphony\Util\Finder;
+
 require_once(__DIR__.'/../../lib/exception/sfException.class.php');
 require_once(__DIR__.'/../../lib/task/sfFilesystem.class.php');
-require_once(__DIR__.'/../../lib/util/sfFinder.class.php');
+require_once(__DIR__.'/../../vendor/autoload.php');
 require_once(__DIR__.'/../../lib/vendor/lime/lime.php');
 
 if (!isset($argv[1]))
@@ -77,12 +80,11 @@ if (is_file('package.xml'))
 $filesystem->copy(getcwd().'/package.xml.tmpl', getcwd().'/package.xml');
 
 // add class files
-$finder = sfFinder::type('file')->relative();
 $xml_classes = '';
 $dirs = array('lib' => 'php', 'data' => 'data');
 foreach ($dirs as $dir => $role)
 {
-  $class_files = $finder->in($dir);
+  $class_files = Finder::files()->relative()->in($dir);
   foreach ($class_files as $file)
   {
     $xml_classes .= '<file role="'.$role.'" baseinstalldir="symfony" install-as="'.$file.'" name="'.$dir.'/'.$file.'" />'."\n";

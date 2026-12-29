@@ -8,6 +8,8 @@
  * file that was distributed with this source code.
  */
 
+use RockSymphony\Util\Finder;
+
 /**
  * Abstract class for validation classes.
  *
@@ -31,18 +33,6 @@ abstract class sfValidation extends sfBaseTask
   public function execute($arguments = array(), $options = array())
   {
     throw new sfException('You can\'t execute this task.');
-  }
-
-  /**
-   * Returns a finder that exclude upgrade scripts from being upgraded!
-   *
-   * @param  string $type String directory or file or any (for both file and directory)
-   *
-   * @return sfFinder A sfFinder instance
-   */
-  protected function getFinder($type)
-  {
-    return sfFinder::type($type)->prune('symfony')->discard('symfony');
   }
 
   /**
@@ -102,15 +92,5 @@ abstract class sfValidation extends sfBaseTask
       glob(sfConfig::get('sf_apps_dir').'/*/config'),
       glob(sfConfig::get('sf_config_dir'))
     );
-  }
-
-  /**
-   * Returns all application names.
-   *
-   * @return array An array of application names
-   */
-  protected function getApplications()
-  {
-    return sfFinder::type('dir')->maxdepth(0)->relative()->in(sfConfig::get('sf_apps_dir'));
   }
 }
