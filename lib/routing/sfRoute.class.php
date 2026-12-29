@@ -367,6 +367,23 @@ class sfRoute
   }
 
   /**
+   * Returns whether sfPatternRouting may pre-filter this route using its
+   * compiled static prefix and regex before unserializing and calling matchesUrl().
+   *
+   * Built-in sfRoute and sfRequestRoute (including sfObjectRoute) only narrow
+   * URL matches and are safe by default. Custom subclasses that override
+   * matchesUrl() return false unless they explicitly opt in.
+   *
+   * @return bool
+   */
+  public function isPreFilterable(): bool
+  {
+    $declaringClass = (new ReflectionMethod($this, 'matchesUrl'))->getDeclaringClass()->getName();
+
+    return sfRoute::class === $declaringClass || sfRequestRoute::class === $declaringClass;
+  }
+
+  /**
    * Returns the compiled regex.
    *
    * @return string The compiled regex

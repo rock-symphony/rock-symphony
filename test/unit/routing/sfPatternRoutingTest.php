@@ -10,7 +10,7 @@
 
 require_once(__DIR__.'/../../bootstrap/unit.php');
 
-$t = new lime_test(165);
+$t = new lime_test(170);
 
 class sfPatternRoutingTest extends sfPatternRouting
 {
@@ -47,7 +47,10 @@ class sfPatternRoutingTest extends sfPatternRouting
     {
       $this->configureRoute($route);
       $this->routes[$name] = serialize($route);
-      $this->routePatterns[$name] = array($route->getStaticPrefix(), $route->getRegex());
+      if ($route->isPreFilterable())
+      {
+        $this->routePatterns[$name] = array($route->getStaticPrefix(), $route->getRegex());
+      }
     }
   }
 
@@ -69,6 +72,27 @@ class sfAlwaysAbsoluteRoute extends sfRoute
     $url = parent::generate($params, $context, $absolute);
 
     return 'http://'.$context['host'].$url;
+  }
+}
+
+class sfCaseInsensitiveRoute extends sfRoute
+{
+  public function matchesUrl($url, $context = array())
+  {
+    return parent::matchesUrl(strtolower($url), $context);
+  }
+}
+
+class sfOptInCustomRoute extends sfRequestRoute
+{
+  public function matchesUrl($url, $context = array())
+  {
+    return parent::matchesUrl($url, $context);
+  }
+
+  public function isPreFilterable(): bool
+  {
+    return true;
   }
 }
 
@@ -713,7 +737,25 @@ $handler = new class extends sfRoutingConfigHandler {
   }
 };
 $tmpRoutingYml = sys_get_temp_dir().'/sf_routing_prefilter_test_'.uniqid().'.yml';
-file_put_contents($tmpRoutingYml, "articles:\n  url: /articles/:id\n  param: { module: articles, action: show }\n  requirements: { id: \\d+ }\n");
+file_put_contents(
+  $tmpRoutingYml,
+  "articles:\n  url: /articles/:id\n  param: { module: articles, action: show }\n  requirements: { id: \\d+ }\n".
+  "about_ci:\n  class: sfCaseInsensitiveRoute\n  url: /about\n  param: { module: pages, action: about }\n".
+  "opt_in:\n  class: sfOptInCustomRoute\n  url: /custom/:id\n  param: { module: custom, action: show }\n"
+);
 $compiledCode = $handler->execute(array($tmpRoutingYml));
 @unlink($tmpRoutingYml);
-$t->ok(false !== strpos($compiledCode, '$this->routePatterns[\'articles\'] = array(\'/articles\''), 'sfRoutingConfigHandler::execute() emits routePatterns with static prefix and regex');
+$t->ok(false !== strpos($compiledCode, '$this->routePatterns[\'articles\'] = array(\'/articles\''), 'sfRoutingConfigHandler::execute() emits routePatterns for built-in routes');
+$t->ok(false === strpos($compiledCode, '$this->routePatterns[\'about_ci\']'), 'sfRoutingConfigHandler::execute() omits routePatterns for custom matchesUrl() subclasses by default');
+$t->ok(false !== strpos($compiledCode, '$this->routePatterns[\'opt_in\'] = array(\'/custom\''), 'sfRoutingConfigHandler::execute() emits routePatterns for custom routes opting in via isPreFilterable()');
+
+// Widening custom route still matches when pre-filtering is active
+$r = new sfPatternRoutingTest(new sfEventDispatcher(), null, array('generate_shortest_url' => true, 'extra_parameters_as_query_string' => true));
+$r->loadSerializedRoutes(array(
+  'articles' => new sfRoute('/articles/:id', array('module' => 'articles', 'action' => 'show'), array('id' => '\d+')),
+  'about_ci' => new sfCaseInsensitiveRoute('/about', array('module' => 'pages', 'action' => 'about')),
+  'opt_in'   => new sfOptInCustomRoute('/custom/:id', array('module' => 'custom', 'action' => 'show')),
+));
+$t->is_deeply($r->parse('/About'), array('module' => 'pages', 'action' => 'about'), '->parse() preserves custom matchesUrl() overrides that widen/normalize URLs');
+$t->ok(!$r->isRouteLoaded('articles'), '->parse() still skips unserializing pre-filterable routes before a custom route');
+$t->ok(!$r->isRouteLoaded('opt_in'), '->parse() does not unserialize later pre-filterable routes after custom route matches');

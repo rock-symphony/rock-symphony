@@ -10,7 +10,7 @@
 
 require_once(__DIR__.'/../../bootstrap/unit.php');
 
-$t = new lime_test(70);
+$t = new lime_test(75);
 
 // ->matchesUrl()
 $t->diag('->matchesUrl()');
@@ -286,3 +286,30 @@ $t->is($route->getStaticPrefix(), '', '->getStaticPrefix() returns empty string 
 
 $route = new sfRoute('/');
 $t->is($route->getStaticPrefix(), '', '->getStaticPrefix() returns empty string for root route');
+
+// ->isPreFilterable()
+$t->diag('->isPreFilterable()');
+$t->is((new sfRoute('/articles/:id'))->isPreFilterable(), true, 'sfRoute is pre-filterable by default');
+$t->is((new sfRequestRoute('/articles/:id'))->isPreFilterable(), true, 'sfRequestRoute is pre-filterable by default');
+$t->is((new sfObjectRoute('/articles/:id', array(), array(), array('model' => 'Article', 'type' => 'object')))->isPreFilterable(), true, 'sfObjectRoute inherits pre-filterable behavior from sfRequestRoute');
+
+$customRoute = new class('/about') extends sfRoute {
+  public function matchesUrl($url, $context = array())
+  {
+    return parent::matchesUrl(strtolower($url), $context);
+  }
+};
+$t->is($customRoute->isPreFilterable(), false, 'custom route overriding matchesUrl() is not pre-filterable by default');
+
+$optInRoute = new class('/about') extends sfRequestRoute {
+  public function matchesUrl($url, $context = array())
+  {
+    return parent::matchesUrl($url, $context);
+  }
+
+  public function isPreFilterable(): bool
+  {
+    return true;
+  }
+};
+$t->is($optInRoute->isPreFilterable(), true, 'custom route can opt into pre-filtering via isPreFilterable()');

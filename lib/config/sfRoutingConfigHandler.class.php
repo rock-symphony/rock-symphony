@@ -45,12 +45,15 @@ class sfRoutingConfigHandler extends sfYamlConfigHandler
         $serialized = serialize($route);
         $exportedName = var_export($name, true);
         $data[] = sprintf('$this->routes[%s] = %s;', $exportedName, var_export($serialized, true));
-        $data[] = sprintf(
-          '$this->routePatterns[%s] = array(%s, %s);',
-          $exportedName,
-          var_export($route->getStaticPrefix(), true),
-          var_export($route->getRegex(), true)
-        );
+        if ($route->isPreFilterable())
+        {
+          $data[] = sprintf(
+            '$this->routePatterns[%s] = array(%s, %s);',
+            $exportedName,
+            var_export($route->getStaticPrefix(), true),
+            var_export($route->getRegex(), true)
+          );
+        }
       }
     }
 

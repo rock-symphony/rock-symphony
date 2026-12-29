@@ -30,10 +30,11 @@ class sfFormatter
         && DIRECTORY_SEPARATOR !== '\\'
         && false !== ($term = getenv('TERM'))
         && '' !== $term
+        && 'dumb' !== $term
         && function_exists('shell_exec')
       )
       {
-        $cols = trim((string) shell_exec('tput cols 2>/dev/null'));
+        $cols = trim((string) shell_exec('tput cols'));
         $maxLineSize = ctype_digit($cols) && (int) $cols > 0 ? (int) $cols : 78;
       }
       else
