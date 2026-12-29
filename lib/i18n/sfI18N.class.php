@@ -32,6 +32,10 @@ class sfI18N
   protected $messageSource = null;
   /** @var \sfMessageFormat|null */
   protected $messageFormat = null;
+  /** @var string|null */
+  protected $currentModule = null;
+  /** @var string|null */
+  protected $localeCulture = null;
 
   /**
    * Class constructor.
@@ -162,12 +166,16 @@ class sfI18N
   {
     $this->culture = $culture;
 
-    // change user locale for formatting, collation, and internal error messages
-    setlocale(LC_ALL, 'en_US.utf8', 'en_US.UTF8', 'en_US.utf-8', 'en_US.UTF-8');
-    setlocale(LC_COLLATE, $culture.'.utf8', $culture.'.UTF8', $culture.'.utf-8', $culture.'.UTF-8');
-    setlocale(LC_CTYPE, $culture.'.utf8', $culture.'.UTF8', $culture.'.utf-8', $culture.'.UTF-8');
-    setlocale(LC_MONETARY, $culture.'.utf8', $culture.'.UTF8', $culture.'.utf-8', $culture.'.UTF-8');
-    setlocale(LC_TIME, $culture.'.utf8', $culture.'.UTF8', $culture.'.utf-8', $culture.'.UTF-8');
+    if ($this->localeCulture !== $culture)
+    {
+      // change user locale for formatting, collation, and internal error messages
+      setlocale(LC_ALL, 'en_US.utf8', 'en_US.UTF8', 'en_US.utf-8', 'en_US.UTF-8');
+      setlocale(LC_COLLATE, $culture.'.utf8', $culture.'.UTF8', $culture.'.utf-8', $culture.'.UTF-8');
+      setlocale(LC_CTYPE, $culture.'.utf8', $culture.'.UTF8', $culture.'.utf-8', $culture.'.UTF-8');
+      setlocale(LC_MONETARY, $culture.'.utf8', $culture.'.UTF8', $culture.'.utf-8', $culture.'.UTF-8');
+      setlocale(LC_TIME, $culture.'.utf8', $culture.'.UTF8', $culture.'.utf-8', $culture.'.UTF-8');
+      $this->localeCulture = $culture;
+    }
 
     if ($this->messageSource)
     {
@@ -185,7 +193,17 @@ class sfI18N
   {
     if (!isset($this->messageSource))
     {
-      $dirs = ($this->isMessageSourceFileBased($this->options['source'])) ? $this->configuration->getI18NGlobalDirs() : null;
+      if ($this->isMessageSourceFileBased($this->options['source']))
+      {
+        $dirs = null !== $this->currentModule
+          ? $this->configuration->getI18NDirs($this->currentModule)
+          : $this->configuration->getI18NGlobalDirs();
+      }
+      else
+      {
+        $dirs = null;
+      }
+
       $this->setMessageSource($dirs, $this->culture);
     }
 
@@ -422,8 +440,10 @@ class sfI18N
    */
   public function listenToChangeActionEvent(sfEvent $event): void
   {
-    // change message source directory to our module
-    $this->setMessageSource($this->configuration->getI18NDirs($event->getParameter('module')));
+    // defer message source creation until translations are actually requested
+    $this->currentModule = $event->getParameter('module');
+    $this->messageSource = null;
+    $this->messageFormat = null;
   }
 
 }

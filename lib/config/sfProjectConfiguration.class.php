@@ -8,8 +8,6 @@
  * file that was distributed with this source code.
  */
 
-use RockSymphony\Util\Finder;
-
 /**
  * sfProjectConfiguration represents a configuration for a symfony project.
  *
@@ -32,6 +30,10 @@ class sfProjectConfiguration
   protected $pluginPaths = array();
   /** @var array */
   protected $overriddenPluginPaths = array();
+  /** @var array<string, string>|null */
+  protected $allPluginPaths = null;
+  /** @var string|null */
+  protected $allPluginPathsDir = null;
   /** @var sfPluginConfiguration[] */
   protected $pluginConfigurations = array();
   /** @var bool */
@@ -122,6 +124,8 @@ class sfProjectConfiguration
   public function setRootDir(string $rootDir): void
   {
     $this->rootDir = $rootDir;
+    $this->allPluginPaths = null;
+    $this->allPluginPathsDir = null;
 
     sfConfig::add(array(
       'sf_root_dir' => $rootDir,
@@ -460,28 +464,56 @@ class sfProjectConfiguration
    */
   public function getAllPluginPaths(): array
   {
+    $pluginsDir = sfConfig::get('sf_plugins_dir');
+    if (null !== $this->allPluginPaths && $this->allPluginPathsDir === $pluginsDir)
+    {
+      return $this->allPluginPaths;
+    }
+
     $pluginPaths = array();
 
-    // search for *Plugin directories representing plugins
-    // follow links and do not recurse. No need to exclude VC because they do not end with *Plugin
-    $plugins = Finder::dirs()->maxDepth(0)
-      ->ignoreVersionControl(false)
-      ->followLinks()
-      ->name('*Plugin')
-      ->in(array(
-        $this->getSymfonyLibDir().'/plugins',
-        sfConfig::get('sf_plugins_dir'),
-      ));
-
-    foreach ($plugins as $path)
+    // search for *Plugin directories representing plugins (follow symlinks, depth 0)
+    foreach (array($this->getSymfonyLibDir().'/plugins', $pluginsDir) as $baseDir)
     {
-      $pluginPaths[basename($path)] = $path;
+      if (!is_string($baseDir) || '' === $baseDir)
+      {
+        continue;
+      }
+
+      $resolvedBase = realpath($baseDir);
+      if (false === $resolvedBase || !is_dir($resolvedBase))
+      {
+        continue;
+      }
+
+      $entries = @scandir($resolvedBase);
+      if (false === $entries)
+      {
+        continue;
+      }
+
+      foreach ($entries as $entry)
+      {
+        if ('.' === $entry[0] || !str_ends_with($entry, 'Plugin'))
+        {
+          continue;
+        }
+
+        $path = $resolvedBase.DIRECTORY_SEPARATOR.$entry;
+        if (is_dir($path))
+        {
+          $pluginPaths[$entry] = $path;
+        }
+      }
     }
 
     foreach ($this->overriddenPluginPaths as $plugin => $path)
     {
       $pluginPaths[$plugin] = $path;
     }
+
+    $this->allPluginPaths = $pluginPaths;
+    $this->allPluginPathsDir = is_string($pluginsDir) ? $pluginsDir : null;
 
     return $pluginPaths;
   }
@@ -499,6 +531,7 @@ class sfProjectConfiguration
   public function setPluginPath(string $plugin, string $path): void
   {
     $this->overriddenPluginPaths[$plugin] = realpath($path);
+    $this->allPluginPaths = null;
   }
 
   /**

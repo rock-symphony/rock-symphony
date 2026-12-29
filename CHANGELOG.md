@@ -1,6 +1,14 @@
 CHANGELOG
 =========
 
+29/12/2026: Version 15.1
+------------------------
+
+* Emitted OPcache-immutable constant array literals in `sfRoutingConfigHandler` instead of per-route property assignments
+* Added production negative caching for missing optional config files in `sfConfigCache` and removed duplicate `generator.yml` checks in `sfController`
+* Replaced `Finder` disk scanning in `sfProjectConfiguration::getAllPluginPaths()` with direct `scandir()` + memoization, and loaded `configuration.php` before `loadPlugins()` in `sfApplicationConfiguration`
+* Deferred `sfI18N::listenToChangeActionEvent()` message source creation until translations are requested and skipped redundant `setlocale()` calls
+
 29/12/2026: Version 15.0
 ------------------------
 
