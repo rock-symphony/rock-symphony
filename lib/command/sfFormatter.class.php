@@ -25,10 +25,17 @@ class sfFormatter
   {
     if (null === $maxLineSize)
     {
-      if (function_exists('shell_exec'))
+      if (
+        'cli' === PHP_SAPI
+        && DIRECTORY_SEPARATOR !== '\\'
+        && false !== ($term = getenv('TERM'))
+        && '' !== $term
+        && 'dumb' !== $term
+        && function_exists('shell_exec')
+      )
       {
-        // this is tricky because "tput cols 2>&1" is not accurate
-        $maxLineSize = ctype_digit(trim(shell_exec('tput cols 2>&1'))) ? (int) shell_exec('tput cols') : 78;
+        $cols = trim((string) shell_exec('tput cols'));
+        $maxLineSize = ctype_digit($cols) && (int) $cols > 0 ? (int) $cols : 78;
       }
       else
       {

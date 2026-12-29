@@ -42,7 +42,18 @@ class sfRoutingConfigHandler extends sfYamlConfigHandler
       foreach (sfPatternRouting::flattenRoutes($routes) as $name => $route)
       {
         $route->setDefaultOptions($options);
-        $data[] = sprintf('$this->routes[\'%s\'] = %s;', $name, var_export(serialize($route), true));
+        $serialized = serialize($route);
+        $exportedName = var_export($name, true);
+        $data[] = sprintf('$this->routes[%s] = %s;', $exportedName, var_export($serialized, true));
+        if ($route->isPreFilterable())
+        {
+          $data[] = sprintf(
+            '$this->routePatterns[%s] = array(%s, %s);',
+            $exportedName,
+            var_export($route->getStaticPrefix(), true),
+            var_export($route->getRegex(), true)
+          );
+        }
       }
     }
 

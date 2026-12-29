@@ -1,6 +1,16 @@
 CHANGELOG
 =========
 
+29/12/2026: Version 14.1
+------------------------
+
+* Avoided spawning `tput cols` subshells in `sfFormatter` outside interactive CLI sessions
+  ([#79](https://github.com/rock-symphony/rock-symphony/pull/79))
+* Pre-filtered serialized routes in `sfPatternRouting` by static prefix and regex before unserializing
+  ([#79](https://github.com/rock-symphony/rock-symphony/pull/79)):
+  - Clear the routing cache (`config_routing.yml.php`) to activate pre-filtering
+  - Built-in `sfRoute`, `sfRequestRoute`, and `sfObjectRoute` are pre-filtered automatically; custom subclasses overriding `matchesUrl()` can opt in by overriding `sfRoute::isPreFilterable()` to return `true`
+
 10/09/2026: Version 14.0
 ------------------------
 
