@@ -58,7 +58,7 @@ Roadmap
 Requirements
 ------------
 
-Rock Symphony 14.0 requires PHP 8.0 or newer and supports PHP through 8.5.
+Rock Symphony 15.0 requires PHP 8.0 or newer and supports PHP through 8.5.
 
 Migrating to Rock Symphony
 --------------------------
