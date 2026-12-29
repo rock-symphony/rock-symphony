@@ -3,7 +3,7 @@
 /*
  * This file is part of the symfony package.
  * (c) 2004-2007 Fabien Potencier <fabien.potencier@symfony-project.com>
- *
+ * 
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
@@ -20,7 +20,7 @@
 
 use RockSymphony\Util\Finder;
 
-require_once(__DIR__ . '/../../lib/exception/sfException.class.php');
+require_once(__DIR__.'/../../lib/exception/sfException.class.php');
 require_once(__DIR__.'/../../lib/task/sfFilesystem.class.php');
 require_once(__DIR__.'/../../vendor/autoload.php');
 require_once(__DIR__.'/../../lib/vendor/lime/lime.php');
@@ -43,7 +43,7 @@ if (($stability == 'beta' || $stability == 'alpha') && count(explode('.', $argv[
 {
   $version_prefix = $argv[1];
 
-  [$result] = $filesystem->execute('svn status -u '.getcwd());
+  list($result) = $filesystem->execute('svn status -u '.getcwd());
   if (preg_match('/Status against revision\:\s+(\d+)\s*$/im', $result, $match))
   {
     $version = $match[1];
@@ -65,7 +65,7 @@ else
 print sprintf("Releasing symfony version \"%s\".\n", $version);
 
 // tests
-[$result] = $filesystem->execute('php data/bin/symfony symfony:test');
+list($result) = $filesystem->execute('php data/bin/symfony symfony:test');
 
 if (0 != $result)
 {
@@ -99,7 +99,7 @@ $filesystem->replaceTokens(getcwd().DIRECTORY_SEPARATOR.'package.xml', '##', '##
   'STABILITY'       => $stability,
 ));
 
-[$results] = $filesystem->execute('pear package');
+list($results) = $filesystem->execute('pear package');
 echo $results;
 
 $filesystem->remove(getcwd().DIRECTORY_SEPARATOR.'package.xml');

@@ -23,7 +23,7 @@ class my_lime_test extends lime_test
   }
 }
 
-$t = new my_lime_test(41);
+$t = new my_lime_test(51);
 
 $fixtureDir = __DIR__ . '/fixtures/finder';
 
@@ -150,7 +150,7 @@ $t->arrays_are_equal($finder->in($fixtureDir), $regexpWithModifierFiles, '->name
 $t->diag('->name() array / args / chaining');
 $finder = Finder::files()->name(['*.php', '*.txt'])->relative();
 $t->arrays_are_equal($finder->in($fixtureDir), array_merge($phpFiles, $txtFiles), '->name() can take an array of patterns');
-$finder = Finder::files()->name(['*.php', '*.txt'])->relative();
+$finder = Finder::files()->name('*.php', '*.txt')->relative();
 $t->arrays_are_equal($finder->in($fixtureDir), array_merge($phpFiles, $txtFiles), '->name() can take patterns as arguments');
 $finder = Finder::files()->name('*.php')->name('*.txt')->relative();
 $t->arrays_are_equal($finder->in($fixtureDir), array_merge($phpFiles, $txtFiles), '->name() can be called several times');
@@ -175,7 +175,7 @@ $t->arrays_are_equal($finder->in($fixtureDir), array_values(array_diff($allFiles
 $t->diag('->notName() array / args / chaining');
 $finder = Finder::files()->notName(['*.php', '*.txt'])->relative();
 $t->arrays_are_equal($finder->in($fixtureDir), array_values(array_diff($allFiles, array_merge($phpFiles, $txtFiles))), '->notName() can take an array of patterns');
-$finder = Finder::files()->notName(['*.php', '*.txt'])->relative();
+$finder = Finder::files()->notName('*.php', '*.txt')->relative();
 $t->arrays_are_equal($finder->in($fixtureDir), array_values(array_diff($allFiles, array_merge($phpFiles, $txtFiles))), '->notName() can take patterns as arguments');
 $finder = Finder::files()->notName('*.php')->notName('*.txt')->relative();
 $t->arrays_are_equal($finder->in($fixtureDir), array_values(array_diff($allFiles, array_merge($phpFiles, $txtFiles))), '->notName() can be called several times');
@@ -195,6 +195,8 @@ $finder = Finder::files()->size('> 1K')->relative();
 $t->is($finder->in($fixtureDir), ['file1'], '->size() takes a size comparison string as its argument');
 $finder = Finder::files()->size('> 1K')->size('< 2K')->relative();
 $t->is($finder->in($fixtureDir), [], '->size() takes a size comparison string as its argument');
+$finder = Finder::files()->size('> 1K', '< 2K')->relative();
+$t->is($finder->in($fixtureDir), [], '->size() can take multiple size comparisons as arguments');
 
 // ->mindepth() ->maxdepth()
 $t->diag('->minDepth() ->maxDepth()');
@@ -225,6 +227,10 @@ $t->diag('->discard() regexp support');
 $finder = Finder::files()->relative()->discard('/^file2.*$/');
 $t->arrays_are_equal($finder->in($fixtureDir), array_values(array_diff($allFiles, $regexpFiles)), '->discard() can discard a regexp pattern');
 
+$t->diag('->discard() variadic arguments');
+$finder = Finder::files()->relative()->discard('*.php', '*.txt');
+$t->arrays_are_equal($finder->in($fixtureDir), array_values(array_diff($allFiles, array_merge($phpFiles, $txtFiles))), '->discard() can take patterns as arguments');
+
 // ->prune()
 $t->diag('->prune()');
 $t->is($finder->prune('dir2'), $finder, '->prune() implements the fluent interface');
@@ -244,3 +250,85 @@ $t->diag('->in() reuse');
 $finder = Finder::files()->relative();
 $t->arrays_are_equal($finder->in($fixtureDir . '/dir1/dir2/dir3'), ['file31'], '->in() returns files from first directory');
 $t->arrays_are_equal($finder->in($fixtureDir . '/dir1/dir2/dir4'), ['file41'], '->in() does not leak directories from previous ->in() calls');
+
+// dotfiles, symlinks, prune with matching ancestor, realpath/dedup
+$tmpBase = sys_get_temp_dir() . '/rs_finder_test_' . uniqid('', true);
+$outsideDir = $tmpBase . '/outside';
+$projectDir = $tmpBase . '/vendor/project';
+mkdir($outsideDir . '/ext_dir', 0755, true);
+file_put_contents($outsideDir . '/ext_file.txt', 'outside');
+file_put_contents($outsideDir . '/ext_dir/nested.txt', 'nested');
+mkdir($projectDir . '/vendor/pkg', 0755, true);
+mkdir($projectDir . '/web', 0755, true);
+file_put_contents($projectDir . '/web/.htaccess', 'RewriteEngine On');
+file_put_contents($projectDir . '/web/index.php', '<?php');
+file_put_contents($projectDir . '/vendor/pkg/lib.php', '<?php');
+symlink($outsideDir . '/ext_file.txt', $projectDir . '/web/link_file.txt');
+symlink($outsideDir . '/ext_dir', $projectDir . '/web/link_dir');
+
+try {
+  $t->diag('dotfiles');
+  $t->arrays_are_equal(
+    Finder::files()->relative()->in($projectDir . '/web'),
+    ['.htaccess', 'index.php'],
+    '->in() includes dotfiles by default'
+  );
+  $t->arrays_are_equal(
+    Finder::files()->ignoreDotFiles()->relative()->in($projectDir . '/web'),
+    ['index.php'],
+    '->ignoreDotFiles() excludes dotfiles when requested'
+  );
+
+  $t->diag('symlinks');
+  $t->arrays_are_equal(
+    Finder::any()->relative()->in($projectDir . '/web'),
+    ['.htaccess', 'index.php'],
+    '->in() skips file and directory symlinks unless ->followLinks() is called'
+  );
+  $t->arrays_are_equal(
+    Finder::files()->followLinks()->relative()->in($projectDir . '/web'),
+    ['.htaccess', 'index.php', 'link_file.txt', 'link_dir/nested.txt'],
+    '->followLinks() follows file and directory symlinks'
+  );
+
+  $t->diag('->prune() with matching ancestor directory name');
+  $t->arrays_are_equal(
+    Finder::files()->prune('vendor')->relative()->in($projectDir),
+    ['web/.htaccess', 'web/index.php'],
+    '->prune() matches relative paths so a matching ancestor directory does not exclude everything'
+  );
+  $t->arrays_are_equal(
+    Finder::any()->prune('vendor')->relative()->in($projectDir),
+    ['vendor', 'web', 'web/.htaccess', 'web/index.php'],
+    '->prune() keeps the pruned directory itself while excluding its descendants'
+  );
+
+  $t->diag('->in() realpath and deduplication');
+  $resolvedWeb = realpath($projectDir . '/web');
+  $t->arrays_are_equal(
+    Finder::files()->in($projectDir . '/web/../web'),
+    [$resolvedWeb . '/.htaccess', $resolvedWeb . '/index.php'],
+    '->in() resolves paths with realpath()'
+  );
+  $t->arrays_are_equal(
+    Finder::files()->in([$projectDir . '/web', $projectDir . '/web/../web']),
+    [$resolvedWeb . '/.htaccess', $resolvedWeb . '/index.php'],
+    '->in() deduplicates results across overlapping directories'
+  );
+} finally {
+  @unlink($projectDir . '/web/link_file.txt');
+  @unlink($projectDir . '/web/link_dir');
+  @unlink($projectDir . '/web/.htaccess');
+  @unlink($projectDir . '/web/index.php');
+  @unlink($projectDir . '/vendor/pkg/lib.php');
+  @rmdir($projectDir . '/vendor/pkg');
+  @rmdir($projectDir . '/vendor');
+  @rmdir($projectDir . '/web');
+  @rmdir($projectDir);
+  @rmdir($tmpBase . '/vendor');
+  @unlink($outsideDir . '/ext_file.txt');
+  @unlink($outsideDir . '/ext_dir/nested.txt');
+  @rmdir($outsideDir . '/ext_dir');
+  @rmdir($outsideDir);
+  @rmdir($tmpBase);
+}

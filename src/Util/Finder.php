@@ -3,8 +3,9 @@
 namespace RockSymphony\Util;
 
 use InvalidArgumentException;
-use SplFileInfo;
 use Symfony\Component\Finder\Finder as BaseFinder;
+use Symfony\Component\Finder\Glob;
+use Symfony\Component\Finder\SplFileInfo;
 
 /**
  * BC adapter between the Symfony/Finder component
@@ -14,11 +15,13 @@ final class Finder
 {
     private BaseFinder $finder;
     private bool       $relative = false;
+    private bool       $followLinks = false;
     private string     $type;
 
     public function __construct(string | null $type = null)
     {
         $this->finder = new BaseFinder();
+        $this->finder->ignoreDotFiles(false);
 
         $this->type = $type ?: 'any';
 
@@ -57,42 +60,67 @@ final class Finder
         return $this;
     }
 
-    public function name(array | string $pattern): self
+    public function name(array | string ...$patterns): self
     {
-        $this->finder->name($pattern);
+        foreach ($patterns as $pattern) {
+            $this->finder->name($pattern);
+        }
 
         return $this;
     }
 
-
-    public function notName(array | string $pattern): self
+    public function notName(array | string ...$patterns): self
     {
-        $this->finder->notName($pattern);
+        foreach ($patterns as $pattern) {
+            $this->finder->notName($pattern);
+        }
 
         return $this;
     }
 
-    public function size(array | string | int $size): self
+    public function size(array | string | int ...$sizes): self
     {
-        $this->finder->size($size);
+        foreach ($sizes as $size) {
+            $this->finder->size($size);
+        }
 
         return $this;
     }
 
-    public function discard(string $pattern): self
+    public function discard(array | string ...$patterns): self
     {
-        $this->finder->notName($pattern);
+        foreach ($patterns as $pattern) {
+            $this->finder->notName($pattern);
+        }
 
         return $this;
     }
 
-    public function prune(string ...$names): self
+    public function prune(array | string ...$names): self
     {
         foreach ($names as $name) {
-            $this->finder->filter(function (SplFileInfo $file) use ($name) {
-                return $file->getPathname() !== $name
-                    && ! str_contains($file->getPathname(), DIRECTORY_SEPARATOR . $name . DIRECTORY_SEPARATOR)
-                    && ! str_starts_with($file->getPathname(), $name . DIRECTORY_SEPARATOR);
+            if (is_array($name)) {
+                $this->prune(...$name);
+                continue;
+            }
+
+            $regex = preg_match('/^([^a-zA-Z0-9\\\\]).+\\1[ims]?$/', $name)
+                ? $name
+                : Glob::toRegex($name);
+
+            $this->finder->filter(static function (SplFileInfo $file) use ($regex): bool {
+                $relativePath = str_replace('\\', '/', $file->getRelativePath());
+                if ($relativePath === '') {
+                    return true;
+                }
+
+                foreach (explode('/', $relativePath) as $segment) {
+                    if (preg_match($regex, $segment)) {
+                        return false;
+                    }
+                }
+
+                return true;
             });
         }
 
@@ -129,6 +157,7 @@ final class Finder
 
     public function followLinks(): self
     {
+        $this->followLinks = true;
         $this->finder->followLinks();
 
         return $this;
@@ -142,28 +171,44 @@ final class Finder
     }
 
     /**
-     * @param string[]|string $directory
+     * @param string[]|string ...$directory
      * @return string[]
      */
-    public function in(array | string $directory): array
+    public function in(array | string ...$directory): array
     {
         $files = [];
 
         $finder = clone $this->finder;
         $finder->ignoreUnreadableDirs(true);
 
-        $directories = is_array($directory) ? $directory : [$directory];
+        $directories = [];
+        foreach ($directory as $dir) {
+            foreach (is_array($dir) ? $dir : [$dir] as $candidate) {
+                if ( ! is_string($candidate) || $candidate === '') {
+                    continue;
+                }
 
-        $directories = array_filter($directories, 'is_dir');
+                $resolved = realpath($candidate);
+                if (is_string($resolved) && is_dir($resolved)) {
+                    $directories[] = $resolved;
+                }
+            }
+        }
+
+        $directories = array_values(array_unique($directories));
 
         if ( ! $directories) {
             return [];
         }
 
         foreach ($finder->in($directories) as $file) {
+            if ( ! $this->followLinks && $file->isLink()) {
+                continue;
+            }
+
             $files[] = $this->relative ? $file->getRelativePathname() : $file->getPathname();
         }
 
-        return $files;
+        return array_values(array_unique($files));
     }
 }
