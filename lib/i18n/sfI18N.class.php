@@ -36,6 +36,8 @@ class sfI18N
   protected $currentModule = null;
   /** @var string|null */
   protected $localeCulture = null;
+  /** @var string|null */
+  protected $localeState = null;
 
   /**
    * Class constructor.
@@ -166,7 +168,8 @@ class sfI18N
   {
     $this->culture = $culture;
 
-    if ($this->localeCulture !== $culture)
+    // the locale is process-wide, so it may have been changed since we last set it
+    if ($this->localeCulture !== $culture || $this->localeState !== setlocale(LC_ALL, 0))
     {
       // change user locale for formatting, collation, and internal error messages
       setlocale(LC_ALL, 'en_US.utf8', 'en_US.UTF8', 'en_US.utf-8', 'en_US.UTF-8');
@@ -175,6 +178,7 @@ class sfI18N
       setlocale(LC_MONETARY, $culture.'.utf8', $culture.'.UTF8', $culture.'.utf-8', $culture.'.UTF-8');
       setlocale(LC_TIME, $culture.'.utf8', $culture.'.UTF8', $culture.'.utf-8', $culture.'.UTF-8');
       $this->localeCulture = $culture;
+      $this->localeState = setlocale(LC_ALL, 0);
     }
 
     if ($this->messageSource)

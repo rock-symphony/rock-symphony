@@ -57,8 +57,8 @@ class sfRoutingConfigHandler extends sfYamlConfigHandler
 
     $data = sprintf(
       "\$__routes = %s;\n\$__routePatterns = %s;\n".
-      "\$this->routes = \$this->routes ? array_merge(\$this->routes, \$__routes) : \$__routes;\n".
-      "\$this->routePatterns = \$this->routePatterns ? array_merge(\$this->routePatterns, \$__routePatterns) : \$__routePatterns;\n".
+      "\$this->routes = \$this->routes ? array_replace(\$this->routes, \$__routes) : \$__routes;\n".
+      "\$this->routePatterns = \$this->routePatterns ? array_replace(\$this->routePatterns, \$__routePatterns) : \$__routePatterns;\n".
       "unset(\$__routes, \$__routePatterns);",
       var_export($serializedRoutes, true),
       var_export($routePatterns, true)

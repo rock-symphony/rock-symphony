@@ -1,6 +1,15 @@
 CHANGELOG
 =========
 
+30/12/2026: Version 15.1.1
+--------------------------
+
+* Fixed `sfConfigCache` writing a `.missing` file for every unknown module requested; missing optional configs are now only remembered in memory
+* Fixed `sfConfigCache::checkConfig()` returning deleted cache files in long-running processes
+* Fixed `project:optimize` cache being ignored when `setCacheDir()` is called in `configure()`
+* Fixed numeric route names being renumbered when routes are connected before the routing configuration is loaded
+* Fixed `sfI18N::setCulture()` not restoring a locale changed elsewhere in the process
+
 29/12/2026: Version 15.1
 ------------------------
 

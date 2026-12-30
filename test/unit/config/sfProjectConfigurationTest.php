@@ -10,7 +10,7 @@
 
 require_once(__DIR__.'/../../bootstrap/unit.php');
 
-$t = new lime_test(12);
+$t = new lime_test(13);
 
 class ProjectConfiguration extends sfProjectConfiguration
 {
@@ -114,6 +114,18 @@ try
   };
   $t->is($appCfg->scanCalls, 0, 'sfApplicationConfiguration loads configuration.php before loadPlugins() and skips disk plugin scan');
   $t->is($appCfg->getPluginPaths(), array($resolvedPlugins.DIRECTORY_SEPARATOR.'fooPlugin'), 'sfApplicationConfiguration uses cached plugin paths from configuration.php');
+
+  mkdir($tmpProj.'/alt_cache/altapp/prod/config', 0755, true);
+  file_put_contents(
+    $tmpProj.'/alt_cache/altapp/prod/config/configuration.php',
+    '<?php return '.var_export(array('getPluginPaths' => array(), 'getControllerDirs' => array('demo' => array('/optimized' => false))), true).';'
+  );
+  $altCfg = new class('prod', false, $tmpProj) extends sfApplicationConfiguration {
+    public function getApplication(): string { return 'altapp'; }
+    public function configure(): void { $this->setCacheDir($this->getRootDir().'/alt_cache'); }
+    public function initConfiguration(): void {}
+  };
+  $t->is($altCfg->getControllerDirs('demo'), array('/optimized' => false), 'sfApplicationConfiguration loads configuration.php from a cache dir set in configure()');
 }
 finally
 {
@@ -132,5 +144,7 @@ finally
   @rmdir($tmpProj.'/cache/benchapp/prod');
   @rmdir($tmpProj.'/cache/benchapp');
   @rmdir($tmpProj.'/cache');
+  sfToolkit::clearDirectory($tmpProj.'/alt_cache');
+  @rmdir($tmpProj.'/alt_cache');
   @rmdir($tmpProj);
 }
