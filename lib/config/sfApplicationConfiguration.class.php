@@ -61,15 +61,30 @@ abstract class sfApplicationConfiguration extends ProjectConfiguration
       $this->checkLock();
     }
 
-    if (is_file($file = sfConfig::get('sf_app_cache_dir').'/config/configuration.php'))
-    {
-      $this->cache = require $file;
-    }
+    $this->loadConfigurationCache();
 
     $this->initialize();
 
     // store current sfConfig values
     $this->config = sfConfig::getAll();
+  }
+
+  /**
+   * Loads the precompiled configuration cache (created by project:optimize) before plugins are scanned.
+   */
+  public function loadPlugins(): void
+  {
+    $this->loadConfigurationCache();
+
+    parent::loadPlugins();
+  }
+
+  protected function loadConfigurationCache(): void
+  {
+    if (null === $this->cache && is_file($file = sfConfig::get('sf_app_cache_dir').'/config/configuration.php'))
+    {
+      $this->cache = require $file;
+    }
   }
 
   /**

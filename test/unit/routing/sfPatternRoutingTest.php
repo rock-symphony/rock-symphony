@@ -10,7 +10,7 @@
 
 require_once(__DIR__.'/../../bootstrap/unit.php');
 
-$t = new lime_test(170);
+$t = new lime_test(172);
 
 class sfPatternRoutingTest extends sfPatternRouting
 {
@@ -745,9 +745,36 @@ file_put_contents(
 );
 $compiledCode = $handler->execute(array($tmpRoutingYml));
 @unlink($tmpRoutingYml);
-$t->ok(false !== strpos($compiledCode, '$this->routePatterns[\'articles\'] = array(\'/articles\''), 'sfRoutingConfigHandler::execute() emits routePatterns for built-in routes');
-$t->ok(false === strpos($compiledCode, '$this->routePatterns[\'about_ci\']'), 'sfRoutingConfigHandler::execute() omits routePatterns for custom matchesUrl() subclasses by default');
-$t->ok(false !== strpos($compiledCode, '$this->routePatterns[\'opt_in\'] = array(\'/custom\''), 'sfRoutingConfigHandler::execute() emits routePatterns for custom routes opting in via isPreFilterable()');
+$tmpCompiledPhp = sys_get_temp_dir().'/sf_routing_compiled_test_'.uniqid().'.php';
+file_put_contents($tmpCompiledPhp, $compiledCode);
+$compiledRouting = new class($tmpCompiledPhp) extends sfPatternRouting {
+  private string $file;
+  public function __construct(string $file) {
+    $this->file = $file;
+    parent::__construct(new sfEventDispatcher(), null, array('load_configuration' => false));
+  }
+  public function includeCompiled(): void { include $this->file; }
+  public function getRoutePatterns(): array { return $this->routePatterns; }
+};
+$compiledRouting->includeCompiled();
+$patterns = $compiledRouting->getRoutePatterns();
+$t->ok(isset($patterns['articles']) && '/articles' === $patterns['articles'][0], 'sfRoutingConfigHandler::execute() emits routePatterns for built-in routes');
+$t->ok(!isset($patterns['about_ci']), 'sfRoutingConfigHandler::execute() omits routePatterns for custom matchesUrl() subclasses by default');
+$t->ok(isset($patterns['opt_in']) && '/custom' === $patterns['opt_in'][0], 'sfRoutingConfigHandler::execute() emits routePatterns for custom routes opting in via isPreFilterable()');
+$t->ok(false !== strpos($compiledCode, '$__routes = array ('), 'sfRoutingConfigHandler::execute() emits constant array literals for OPcache');
+
+$preconnected = new class($tmpCompiledPhp) extends sfPatternRouting {
+  private string $file;
+  public function __construct(string $file) {
+    $this->file = $file;
+    parent::__construct(new sfEventDispatcher(), null, array('load_configuration' => false));
+  }
+  public function includeCompiled(): void { include $this->file; }
+};
+$preconnected->connect('pre_existing', new sfRoute('/pre'));
+$preconnected->includeCompiled();
+$t->ok($preconnected->hasRouteName('pre_existing') && $preconnected->hasRouteName('articles'), 'compiled routing file preserves pre-connected routes when included');
+@unlink($tmpCompiledPhp);
 
 // Widening custom route still matches when pre-filtering is active
 $r = new sfPatternRoutingTest(new sfEventDispatcher(), null, array('generate_shortest_url' => true, 'extra_parameters_as_query_string' => true));

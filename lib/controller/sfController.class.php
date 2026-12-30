@@ -88,6 +88,9 @@ abstract class sfController
    */
   protected function controllerExists(string $moduleName, string $controllerName, string $extension, bool $throwExceptions): bool
   {
+    // check for a module generator config file once per module lookup
+    $this->context->getConfigCache()->import('modules/'.$moduleName.'/config/generator.yml', false, true);
+
     $dirs = $this->context->getConfiguration()->getControllerDirs($moduleName);
     foreach ($dirs as $dir => $checkEnabled)
     {
@@ -96,9 +99,6 @@ abstract class sfController
       {
         throw new sfConfigurationException(sprintf('The module "%s" is not enabled.', $moduleName));
       }
-
-      // check for a module generator config file
-      $this->context->getConfigCache()->import('modules/'.$moduleName.'/config/generator.yml', false, true);
 
       // one action per file or one file for all actions
       $classFile   = strtolower($extension);
@@ -179,9 +179,6 @@ abstract class sfController
       // let's kill this party before it turns into cpu cycle hell
       throw new sfForwardException('Too many forwards have been detected for this request.');
     }
-
-    // check for a module generator config file
-    $this->context->getConfigCache()->import('modules/'.$moduleName.'/config/generator.yml', false, true);
 
     if (!$this->actionExists($moduleName, $actionName))
     {

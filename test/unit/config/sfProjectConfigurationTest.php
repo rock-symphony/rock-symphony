@@ -10,7 +10,7 @@
 
 require_once(__DIR__.'/../../bootstrap/unit.php');
 
-$t = new lime_test(6);
+$t = new lime_test(12);
 
 class ProjectConfiguration extends sfProjectConfiguration
 {
@@ -69,4 +69,68 @@ try
 catch (Exception $e)
 {
   $t->pass('->__construct() throws an exception if a non-existant plugin is enabled');
+}
+
+// ->getAllPluginPaths() fast scandir & symlink/dotfile/invalidation semantics
+$t->diag('->getAllPluginPaths()');
+$tmpProj = sys_get_temp_dir().'/sf_proj_cfg_test_'.uniqid('', true);
+mkdir($tmpProj.'/plugins/fooPlugin', 0755, true);
+mkdir($tmpProj.'/plugins/.hiddenPlugin', 0755, true);
+mkdir($tmpProj.'/plugins/notAPlug', 0755, true);
+file_put_contents($tmpProj.'/plugins/filePlugin', 'not a dir');
+mkdir($tmpProj.'/ext_target', 0755, true);
+symlink($tmpProj.'/ext_target', $tmpProj.'/plugins/linkedPlugin');
+mkdir($tmpProj.'/override_dir', 0755, true);
+
+try
+{
+  $projCfg = new class($tmpProj) extends sfProjectConfiguration {};
+  $paths = $projCfg->getAllPluginPaths();
+  $resolvedPlugins = realpath($tmpProj.'/plugins');
+  $t->is($paths['fooPlugin'] ?? null, $resolvedPlugins.DIRECTORY_SEPARATOR.'fooPlugin', '->getAllPluginPaths() discovers *Plugin directories');
+  $t->is($paths['linkedPlugin'] ?? null, $resolvedPlugins.DIRECTORY_SEPARATOR.'linkedPlugin', '->getAllPluginPaths() follows symlinked *Plugin directories keeping symlink basename');
+  $t->ok(!isset($paths['.hiddenPlugin']) && !isset($paths['notAPlug']) && !isset($paths['filePlugin']), '->getAllPluginPaths() skips dotfiles, non-*Plugin dirs, and files');
+
+  $projCfg->setPluginPath('fooPlugin', $tmpProj.'/override_dir');
+  $pathsAfterOverride = $projCfg->getAllPluginPaths();
+  $t->is($pathsAfterOverride['fooPlugin'] ?? null, realpath($tmpProj.'/override_dir'), '->setPluginPath() invalidates cached getAllPluginPaths()');
+
+  // sfApplicationConfiguration loads configuration.php BEFORE loadPlugins()
+  $t->diag('sfApplicationConfiguration configuration.php load order');
+  $cacheCfgDir = $tmpProj.'/cache/benchapp/prod/config';
+  mkdir($cacheCfgDir, 0755, true);
+  file_put_contents(
+    $cacheCfgDir.'/configuration.php',
+    '<?php return '.var_export(array('getPluginPaths' => array($resolvedPlugins.DIRECTORY_SEPARATOR.'fooPlugin')), true).';'
+  );
+  file_put_contents($cacheCfgDir.'/config_settings.yml.php', '<?php ');
+  file_put_contents($cacheCfgDir.'/config_app.yml.php', '<?php ');
+
+  $appCfg = new class('prod', false, $tmpProj) extends sfApplicationConfiguration {
+    public int $scanCalls = 0;
+    public function getApplication(): string { return 'benchapp'; }
+    public function setup(): void { $this->enablePlugins(['fooPlugin']); }
+    public function getAllPluginPaths(): array { $this->scanCalls++; return parent::getAllPluginPaths(); }
+  };
+  $t->is($appCfg->scanCalls, 0, 'sfApplicationConfiguration loads configuration.php before loadPlugins() and skips disk plugin scan');
+  $t->is($appCfg->getPluginPaths(), array($resolvedPlugins.DIRECTORY_SEPARATOR.'fooPlugin'), 'sfApplicationConfiguration uses cached plugin paths from configuration.php');
+}
+finally
+{
+  @unlink($tmpProj.'/plugins/linkedPlugin');
+  @unlink($tmpProj.'/plugins/filePlugin');
+  @rmdir($tmpProj.'/plugins/fooPlugin');
+  @rmdir($tmpProj.'/plugins/.hiddenPlugin');
+  @rmdir($tmpProj.'/plugins/notAPlug');
+  @rmdir($tmpProj.'/plugins');
+  @rmdir($tmpProj.'/ext_target');
+  @rmdir($tmpProj.'/override_dir');
+  @unlink($tmpProj.'/cache/benchapp/prod/config/configuration.php');
+  @unlink($tmpProj.'/cache/benchapp/prod/config/config_settings.yml.php');
+  @unlink($tmpProj.'/cache/benchapp/prod/config/config_app.yml.php');
+  @rmdir($tmpProj.'/cache/benchapp/prod/config');
+  @rmdir($tmpProj.'/cache/benchapp/prod');
+  @rmdir($tmpProj.'/cache/benchapp');
+  @rmdir($tmpProj.'/cache');
+  @rmdir($tmpProj);
 }

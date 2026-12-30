@@ -10,7 +10,7 @@
 
 require_once(__DIR__.'/../../bootstrap/unit.php');
 
-$t = new lime_test(34);
+$t = new lime_test(37);
 
 class ProjectConfiguration extends sfProjectConfiguration
 {
@@ -18,8 +18,19 @@ class ProjectConfiguration extends sfProjectConfiguration
 
 class TestConfiguration extends sfApplicationConfiguration
 {
+  public int $i18nDirsCalls = 0;
+  public ?string $lastI18nModule = null;
+
   public function getI18NGlobalDirs(): array
   {
+    return array(__DIR__.'/fixtures');
+  }
+
+  public function getI18NDirs(string $moduleName): array
+  {
+    $this->i18nDirsCalls++;
+    $this->lastI18nModule = $moduleName;
+
     return array(__DIR__.'/fixtures');
   }
 }
@@ -130,3 +141,13 @@ $t->is($i18n->getTimeForCulture('not a time'), null, '->getTimeForCulture() retu
 $i18n = new sfI18N($configuration, $cache, array('culture' => 'sv'));
 $t->is($i18n->getTimeForCulture('15.33'), array('15', '33'), '->getTimeForCulture() returns the hour and minuter for a time formatted in culture with dots as separators');
 $t->is($i18n->getTimeForCulture('15x33'), null, '->getTimeForCulture() returns null in case of conversion problem with dots as separators');
+
+// lazy controller.change_action handling
+$t->diag('->listenToChangeActionEvent()');
+$lazyDispatcher = new sfEventDispatcher();
+$lazyConfig = new TestConfiguration('test', true, sys_get_temp_dir(), $lazyDispatcher);
+$lazyI18n = new sfI18N($lazyConfig, $cache, array('culture' => 'fr'));
+$lazyDispatcher->notify(new sfEvent(null, 'controller.change_action', array('module' => 'stories', 'action' => 'index')));
+$t->is($lazyConfig->i18nDirsCalls, 0, 'controller.change_action does not eagerly scan i18n directories when no translation is requested');
+$t->is($lazyI18n->__('an english sentence'), 'une phrase en français', '->__() lazily builds the message source for the active module');
+$t->is($lazyConfig->lastI18nModule, 'stories', '->getMessageSource() uses the module from the latest controller.change_action event');
