@@ -28,8 +28,8 @@ class sfConfigCache
   protected $handlers = [];
   /** @var sfConfigHandler[] */
   protected $userHandlers = [];
-  /** @var array<string, string|false> */
-  protected $checkedConfig = [];
+  /** @var array<string, true> Cache filenames of optional configs known to be missing */
+  protected $missingConfigs = [];
 
   /**
    * Constructor
@@ -157,27 +157,14 @@ class sfConfigCache
 
     if ($isProd)
     {
-      if (isset($this->checkedConfig[$cache]))
+      if (is_readable($cache))
       {
-        $cached = $this->checkedConfig[$cache];
-        if (false !== $cached)
-        {
-          return $cached;
-        }
-
-        if ($optional)
-        {
-          return null;
-        }
+        return $cache;
       }
-      elseif (is_readable($cache))
-      {
-        return $this->checkedConfig[$cache] = $cache;
-      }
-      elseif ($optional && is_file($cache.'.missing'))
-      {
-        $this->checkedConfig[$cache] = false;
 
+      // remembered in memory only: config paths can contain module names taken from the URL
+      if ($optional && isset($this->missingConfigs[$cache]))
+      {
         return null;
       }
     }
@@ -197,8 +184,7 @@ class sfConfigCache
       {
         if ($isProd)
         {
-          $this->writeMissingCacheMarker($cache.'.missing');
-          $this->checkedConfig[$cache] = false;
+          $this->missingConfigs[$cache] = true;
         }
 
         return null;
@@ -224,11 +210,6 @@ class sfConfigCache
       $this->callHandler($configPath, $files, $cache);
     }
 
-    if ($isProd)
-    {
-      $this->checkedConfig[$cache] = $cache;
-    }
-
     if (sfConfig::get('sf_debug') && sfConfig::get('sf_logging_enabled'))
     {
       /** @var $timer sfTimer */
@@ -243,7 +224,7 @@ class sfConfigCache
    */
   public function clear()
   {
-    $this->checkedConfig = [];
+    $this->missingConfigs = [];
     sfToolkit::clearDirectory(sfConfig::get('sf_config_cache_dir'));
   }
 
@@ -353,34 +334,6 @@ class sfConfigCache
     }
 
     chmod($cache, 0666);
-    if (is_file($cache.'.missing'))
-    {
-      @unlink($cache.'.missing');
-    }
-    umask($current_umask);
-  }
-
-  /**
-   * Writes an empty marker file indicating an optional config path does not exist.
-   *
-   * @param string $markerFile
-   */
-  protected function writeMissingCacheMarker(string $markerFile): void
-  {
-    $current_umask = umask(0000);
-    $cacheDir = dirname($markerFile);
-    if (!is_dir($cacheDir))
-    {
-      @mkdir($cacheDir, 0777, true);
-    }
-
-    if (is_dir($cacheDir) && is_writable($cacheDir))
-    {
-      if (@touch($markerFile))
-      {
-        @chmod($markerFile, 0666);
-      }
-    }
     umask($current_umask);
   }
 

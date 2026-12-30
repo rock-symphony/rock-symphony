@@ -10,7 +10,7 @@
 
 require_once(__DIR__.'/../../bootstrap/unit.php');
 
-$t = new lime_test(8);
+$t = new lime_test(11);
 
 class ProjectConfiguration extends sfProjectConfiguration
 {
@@ -39,7 +39,7 @@ try
 
   $configCache = new sfConfigCache($appCfg);
 
-  // First optional miss in prod: checks paths once and writes a .missing marker
+  // First optional miss in prod: checks paths once and remembers the miss in memory
   $t->is($configCache->checkConfig('modules/demo/config/generator.yml', true), null, '->checkConfig() returns null for missing optional config');
   $t->is($appCfg->getConfigPathsCalls, 1, '->checkConfig() calls getConfigPaths() on first optional miss');
 
@@ -47,26 +47,39 @@ try
   $t->is($configCache->checkConfig('modules/demo/config/generator.yml', true), null, '->checkConfig() returns null on repeated optional check');
   $t->is($appCfg->getConfigPathsCalls, 1, '->checkConfig() skips getConfigPaths() on repeated optional check in same request');
 
-  // Fresh sfConfigCache instance (next request): hits on-disk .missing marker (0 extra lookups)
-  $configCache2 = new sfConfigCache($appCfg);
-  $t->is($configCache2->checkConfig('modules/demo/config/generator.yml', true), null, 'fresh sfConfigCache hits on-disk missing marker for optional config');
-  $t->is($appCfg->getConfigPathsCalls, 1, 'fresh sfConfigCache skips getConfigPaths() when .missing marker exists');
+  $t->is(glob($cacheDir.'/*'), array(), '->checkConfig() does not write files for missing optional configs');
 
   // Non-optional call for the same path must still throw sfConfigurationException
   try
   {
-    $configCache2->checkConfig('modules/demo/config/generator.yml', false);
-    $t->fail('->checkConfig() with $optional=false still throws for cached missing config');
+    $configCache->checkConfig('modules/demo/config/generator.yml', false);
+    $t->fail('->checkConfig() with $optional=false still throws for a remembered missing config');
   }
   catch (sfConfigurationException $e)
   {
-    $t->pass('->checkConfig() with $optional=false still throws for cached missing config');
+    $t->pass('->checkConfig() with $optional=false still throws for a remembered missing config');
   }
 
-  // clear() removes .missing markers and resets in-memory cache
+  // Fresh sfConfigCache instance (next request): looks again, so newly added files are found
+  $appCfg->getConfigPathsCalls = 0;
+  $configCache2 = new sfConfigCache($appCfg);
+  $configCache2->checkConfig('modules/demo/config/generator.yml', true);
+  $t->is($appCfg->getConfigPathsCalls, 1, 'fresh sfConfigCache looks for missing optional configs again');
+
   $configCache2->clear();
   $configCache2->checkConfig('modules/demo/config/generator.yml', true);
-  $t->is($appCfg->getConfigPathsCalls, 3, '->clear() removes .missing markers and resets in-memory cache');
+  $t->is($appCfg->getConfigPathsCalls, 2, '->clear() resets remembered missing configs');
+
+  // Cache files removed by another process must not be returned
+  $cacheFile = $configCache2->getCacheName('config/demo.yml');
+  file_put_contents($cacheFile, '<?php ');
+  $t->is($configCache2->checkConfig('config/demo.yml', true), $cacheFile, '->checkConfig() returns an existing cache file');
+  unlink($cacheFile);
+  $t->is($configCache2->checkConfig('config/demo.yml', true), null, '->checkConfig() does not return a cache file deleted by another process');
+
+  // A cache file written after a remembered miss is used
+  file_put_contents($cacheFile, '<?php ');
+  $t->is($configCache2->checkConfig('config/demo.yml', true), $cacheFile, '->checkConfig() returns a cache file created after a remembered miss');
 }
 finally
 {

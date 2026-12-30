@@ -10,7 +10,7 @@
 
 require_once(__DIR__.'/../../bootstrap/unit.php');
 
-$t = new lime_test(37);
+$t = new lime_test(38);
 
 class ProjectConfiguration extends sfProjectConfiguration
 {
@@ -151,3 +151,13 @@ $lazyDispatcher->notify(new sfEvent(null, 'controller.change_action', array('mod
 $t->is($lazyConfig->i18nDirsCalls, 0, 'controller.change_action does not eagerly scan i18n directories when no translation is requested');
 $t->is($lazyI18n->__('an english sentence'), 'une phrase en français', '->__() lazily builds the message source for the active module');
 $t->is($lazyConfig->lastI18nModule, 'stories', '->getMessageSource() uses the module from the latest controller.change_action event');
+
+// the locale is process-wide and can be changed by other code
+$t->diag('->setCulture() locale');
+$originalLocale = setlocale(LC_CTYPE, 0);
+$localeI18n = new sfI18N($configuration, null, array('culture' => 'C'));
+$expectedLocale = setlocale(LC_CTYPE, 0);
+setlocale(LC_CTYPE, 'C');
+$localeI18n->setCulture('C');
+$t->is(setlocale(LC_CTYPE, 0), $expectedLocale, '->setCulture() restores a locale changed elsewhere');
+setlocale(LC_CTYPE, $originalLocale);

@@ -35,6 +35,8 @@ abstract class sfApplicationConfiguration extends ProjectConfiguration
   protected $config = [];
   /** @var mixed[] Multi-level configuration cache */
   protected $cache = null;
+  /** @var string|null */
+  protected $configurationCacheFile = null;
 
   /**
    * Constructor.
@@ -81,9 +83,13 @@ abstract class sfApplicationConfiguration extends ProjectConfiguration
 
   protected function loadConfigurationCache(): void
   {
-    if (null === $this->cache && is_file($file = sfConfig::get('sf_app_cache_dir').'/config/configuration.php'))
+    $file = sfConfig::get('sf_app_cache_dir').'/config/configuration.php';
+
+    // the cache dir can still be changed after plugins are loaded, e.g. in configure()
+    if ($file !== $this->configurationCacheFile)
     {
-      $this->cache = require $file;
+      $this->configurationCacheFile = $file;
+      $this->cache = is_file($file) ? require $file : null;
     }
   }
 

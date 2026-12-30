@@ -10,7 +10,7 @@
 
 require_once(__DIR__.'/../../bootstrap/unit.php');
 
-$t = new lime_test(172);
+$t = new lime_test(173);
 
 class sfPatternRoutingTest extends sfPatternRouting
 {
@@ -741,7 +741,8 @@ file_put_contents(
   $tmpRoutingYml,
   "articles:\n  url: /articles/:id\n  param: { module: articles, action: show }\n  requirements: { id: \\d+ }\n".
   "about_ci:\n  class: sfCaseInsensitiveRoute\n  url: /about\n  param: { module: pages, action: about }\n".
-  "opt_in:\n  class: sfOptInCustomRoute\n  url: /custom/:id\n  param: { module: custom, action: show }\n"
+  "opt_in:\n  class: sfOptInCustomRoute\n  url: /custom/:id\n  param: { module: custom, action: show }\n".
+  "'404':\n  url: /not-found\n  param: { module: pages, action: notFound }\n"
 );
 $compiledCode = $handler->execute(array($tmpRoutingYml));
 @unlink($tmpRoutingYml);
@@ -774,6 +775,7 @@ $preconnected = new class($tmpCompiledPhp) extends sfPatternRouting {
 $preconnected->connect('pre_existing', new sfRoute('/pre'));
 $preconnected->includeCompiled();
 $t->ok($preconnected->hasRouteName('pre_existing') && $preconnected->hasRouteName('articles'), 'compiled routing file preserves pre-connected routes when included');
+$t->ok($preconnected->hasRouteName('404'), 'compiled routing file preserves numeric route names when routes are pre-connected');
 @unlink($tmpCompiledPhp);
 
 // Widening custom route still matches when pre-filtering is active
